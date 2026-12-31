@@ -1,0 +1,11 @@
+<?php
+require_once __DIR__.'/../config/database.php'; require_once __DIR__.'/../includes/functions.php';
+if (!empty($_SESSION['user_id'])) { header('Location: /fintrack/dashboard.php'); exit; }
+$error='';
+if ($_SERVER['REQUEST_METHOD']==='POST') { verify_csrf(); $name=trim($_POST['name']??''); $email=filter_var(trim($_POST['email']??''),FILTER_VALIDATE_EMAIL); $pass=$_POST['password']??'';
+ if (!$name || !$email || strlen($pass)<8) $error='Enter a name, valid email and password of at least 8 characters.';
+ else { try { $pdo->beginTransaction(); $st=$pdo->prepare('INSERT INTO users(name,email,password) VALUES(?,?,?)'); $st->execute([$name,$email,password_hash($pass,PASSWORD_DEFAULT)]); $uid=(int)$pdo->lastInsertId(); $defaults=[['Salary','income'],['Freelance','income'],['Food','expense'],['Transport','expense'],['Shopping','expense'],['Bills','expense'],['Other','expense']]; $cat=$pdo->prepare('INSERT INTO categories(user_id,name,type) VALUES(?,?,?)'); foreach($defaults as $d)$cat->execute([$uid,$d[0],$d[1]]); $pdo->commit(); session_regenerate_id(true); $_SESSION['user_id']=$uid; $_SESSION['user_name']=$name; header('Location: /fintrack/dashboard.php'); exit; } catch(PDOException $ex) { if($pdo->inTransaction())$pdo->rollBack(); $error='This email may already be registered. Please try logging in.'; } }
+}
+$pageTitle='Create account'; require __DIR__.'/../includes/header.php'; ?>
+<div class="auth-wrap"><section class="auth-card"><div class="eyebrow">YOUR MONEY, IN FOCUS</div><h1>Create your account</h1><p class="muted">Start tracking your income and expenses.</p><?php if($error): ?><div class="alert error"><?=e($error)?></div><?php endif; ?><form method="post"><input type="hidden" name="csrf" value="<?=e(csrf_token())?>"><label>Full name</label><input name="name" required maxlength="100" value="<?=e($_POST['name']??'')?>"><label>Email address</label><input type="email" name="email" required value="<?=e($_POST['email']??'')?>"><label>Password</label><input type="password" name="password" minlength="8" required><button class="btn full">Create account</button></form><p class="auth-bottom">Already registered? <a href="/fintrack/auth/login.php">Sign in</a></p></section></div>
+<?php require __DIR__.'/../includes/footer.php'; ?>
